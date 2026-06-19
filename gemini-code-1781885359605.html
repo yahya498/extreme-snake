@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Arcade Snake: Extreme Shop Edition</title>
+    <style>
+        body {
+            background-color: #0d0e15;
+            color: #fff;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        h1 {
+            color: #00ffcc;
+            text-shadow: 0 0 10px #00ffcc;
+            margin-bottom: 10px;
+        }
+
+        .stats-bar {
+            display: flex;
+            gap: 30px;
+            font-size: 20px;
+            font-weight: bold;
+            margin-bottom: 15px;
+        }
+
+        .stat-box {
+            background: #1a1c28;
+            padding: 10px 20px;
+            border-radius: 8px;
+            border: 1px solid #333;
+        }
+
+        #coin-count { color: #ffd700; }
+        #score-count { color: #00ffcc; }
+
+        .main-container {
+            display: flex;
+            gap: 20px;
+            max-width: 900px;
+            width: 100%;
+            justify-content: center;
+        }
+
+        /* Game Board */
+        canvas {
+            background-color: #11121b;
+            border: 4px solid #00ffcc;
+            box-shadow: 0 0 20px rgba(0, 255, 204, 0.2);
+            border-radius: 8px;
+        }
+
+        /* Extreme Shop Sidebar */
+        .shop-panel {
+            background: #1a1c28;
+            border: 2px solid #ff0055;
+            box-shadow: 0 0 15px rgba(255, 0, 85, 0.2);
+            border-radius: 8px;
+            padding: 20px;
+            width: 320px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .shop-title {
+            color: #ff0055;
+            text-shadow: 0 0 10px #ff0055;
+            margin: 0 0 10px 0;
+            text-align: center;
+            font-size: 24px;
+        }
+
+        .shop-item {
+            background: #25283d;
+            border: 1px solid #444;
+            padding: 12px;
+            border-radius: 6px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: 0.2s;
+        }
+
+        .item-info h4 { margin: 0; font-size: 16px; color: #fff; }
+        .item-info p { margin: 4px 0 0 0; font-size: 12px; color: #aaa; }
+
+        .buy-btn {
+            background: #ff0055;
+            color: white;
+            border: none;
+            padding: 8px 12px;
+            border-radius: 4px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+
+        .buy-btn:hover:not(:disabled) {
+            background: #ff3377;
+            transform: scale(1.05);
+        }
+
+        .buy-btn:disabled {
+            background: #444;
+            color: #888;
+            cursor: not-allowed;
+        }
+
+        /* Mobile adaptation */
+        @media (max-width: 768px) {
+            .main-container { flex-direction: column; align-items: center; }
+            .shop-panel { width: 100%; box-sizing: border-box; }
+        }
+    </style>
+</head>
+<body>
+
+    <h1>SNAKE: EXTREME ARCADE</h1>
+
+    <div class="stats-bar">
+        <div class="stat-box">Score: <span id="score-count">0</span></div>
+        <div class="stat-box">Coins: <span id="coin-count">0</span>💰</div>
+    </div>
+
+    <div class="main-container">
+        <!-- Game Area -->
+        <canvas id="gameCanvas" width="400" height="400"></canvas>
+
+        <!-- Shop Area -->
+        <div class="shop-panel">
+            <h3 class="shop-title">EXTREME SHOP</h3>
+            
+            <div class="shop-item">
+                <div class="item-info">
+                    <h4>x2 Coins Multiplier</h4>
+                    <p>Earn double coins per food piece.</p>
+                </div>
+                <button class="buy-btn" id="btn-double" onclick="buyUpgrade('double')">50 💰</button>
+            </div>
+
+            <div class="shop-item">
+                <div class="item-info">
+                    <h4>Shield Armor (<span id="shield-stock">0</span>)</h4>
+                    <p>Survive 1 crash wall/self.</p>
+                </div>
+                <button class="buy-btn" id="btn-shield" onclick="buyUpgrade('shield')">30 💰</button>
+            </div>
+
+            <div class="shop-item">
+                <div class="item-info">
+                    <h4>Ghost Mode</h4>
+                    <p>Pass through borders safely.</p>
+                </div>
+                <button class="buy-btn" id="btn-ghost" onclick="buyUpgrade('ghost')">150 💰</button>
+            </div>
+
+            <div class="shop-item">
+                <div class="item-info">
+                    <h4>RGB Rainbow Skin</h4>
+                    <p>Style on everyone with dynamic colors.</p>
+                </div>
+                <button class="buy-btn" id="btn-rainbow" onclick="buyUpgrade('rainbow')">100 💰</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+
+        // Grid Settings
+        const gridSize = 20;
+        const tileCount = canvas.width / gridSize;
+
+        // Game State Variables
+        let snake = [{x: 10, y: 10}];
+        let direction = {x: 0, y: 0};
+        let nextDirection = {x: 0, y: 0};
+        let food = {x: 5, y: 5};
+        let score = 0;
+        let coins = 0;
+        let hue = 0; // For rainbow skin
+
+        // Shop System States
+        let upgrades = {
+            doubleCoins: false,
+            shieldCount: 0,
+            ghostMode: false,
+            rainbowSkin: false
+        };
+
+        // Initialize Game Loop
+        setInterval(gameLoop, 100); 
+        spawnFood();
+
+        // Control mappings
+        window.addEventListener("keydown", e => {
+            switch(e.key) {
+                case "ArrowUp":    if(direction.y !== 1) nextDirection = {x: 0, y: -1}; break;
+                case "ArrowDown":  if(direction.y !== -1) nextDirection = {x: 0, y: 1}; break;
+                case "ArrowLeft":  if(direction.x !== 1) nextDirection = {x: -1, y: 0}; break;
+                case "ArrowRight": if(direction.x !== -1) nextDirection = {x: 1, y: 0}; break;
+                // Support for WASD
+                case "w": case "W": if(direction.y !== 1) nextDirection = {x: 0, y: -1}; break;
+                case "s": case "S": if(direction.y !== -1) nextDirection = {x: 0, y: 1}; break;
+                case "a": case "A": if(direction.x !== 1) nextDirection = {x: -1, y: 0}; break;
+                case "d": case "D": if(direction.x !== -1) nextDirection = {x: 1, y: 0}; break;
+            }
+        });
+
+        function gameLoop() {
+            direction = nextDirection;
+            
+            // Move Head position
+            const head = {x: snake[0].x + direction.x, y: snake[0].y + direction.y};
+
+            // Don't process logic if standing still at start
+            if (direction.x !== 0 || direction.y !== 0) {
+                
+                // Ghost mode checking or Wall boundaries
+                if (upgrades.ghostMode) {
+                    if (head.x < 0) head.x = tileCount - 1;
+                    if (head.x >= tileCount) head.x = 0;
+                    if (head.y < 0) head.y = tileCount - 1;
+                    if (head.y >= tileCount) head.y = 0;
+                } else {
+                    if (head.x < 0 || head.x >= tileCount || head.y < 0 || head.y >= tileCount) {
+                        if (triggerCrashProtection()) return;
+                    }
+                }
+
+                // Self Crash Check
+                for (let i = 0; i < snake.length; i++) {
+                    if (snake[i].x === head.x && snake[i].y === head.y) {
+                        if (triggerCrashProtection()) return;
+                    }
+                }
+
+                snake.unshift(head); // Add new head
+
+                // Check Eating Food
+                if (head.x === food.x && head.y === food.y) {
+                    score++;
+                    let earnedCoins = upgrades.doubleCoins ? 20 : 10;
+                    coins += earnedCoins;
+                    updateUI();
+                    spawnFood();
+                } else {
+                    snake.pop(); // Remove tail tip to keep moving
+                }
+            }
+
+            drawEverything();
+        }
+
+        function triggerCrashProtection() {
+            if (upgrades.shieldCount > 0) {
+                upgrades.shieldCount--;
+                document.getElementById("shield-stock").innerText = upgrades.shieldCount;
+                // Bounce back / stop movement temporarily to give reaction time
+                nextDirection = {x: 0, y: 0};
+                direction = {x: 0, y: 0};
+                alert("🛡️ Shield used! You survived!");
+                return true; 
+            } else {
+                alert(`Game Over! Score: ${score}`);
+                resetGame();
+                return true;
+            }
+        }
+
+        function resetGame() {
+            snake = [{x: 10, y: 10}];
+            direction = {x: 0, y: 0};
+            nextDirection = {x: 0, y: 0};
+            score = 0;
+            updateUI();
+            spawnFood();
+        }
+
+        function spawnFood() {
+            food = {
+                x: Math.floor(Math.random() * tileCount),
+                y: Math.floor(Math.random() * tileCount)
+            };
+            // Prevent spawning food inside snake body
+            for(let cell of snake) {
+                if(cell.x === food.x && cell.y === food.y) spawnFood();
+            }
+        }
+
+        function drawEverything() {
+            // Background Clearing
+            ctx.fillStyle = "#11121b";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Draw Food
+            ctx.fillStyle = "#ffd700"; // Golden Apple appearance
+            ctx.shadowColor = "#ffd700";
+            ctx.shadowBlur = 6;
+            ctx.fillRect(food.x * gridSize + 2, food.y * gridSize + 2, gridSize - 4, gridSize - 4);
+            ctx.shadowBlur = 0; // reset blur
+
+            // Draw Snake
+            snake.forEach((part, index) => {
+                if (upgrades.rainbowSkin) {
+                    ctx.fillStyle = `hsl(${(hue + index * 15) % 360}, 100%, 50%)`;
+                } else {
+                    ctx.fillStyle = index === 0 ? "#00ffcc" : "#00aa88"; // Neon Teal Head / Green body
+                }
+                ctx.fillRect(part.x * gridSize + 1, part.y * gridSize + 1, gridSize - 2, gridSize - 2);
+            });
+
+            if(upgrades.rainbowSkin) hue += 5; // Increment colors
+        }
+
+        function updateUI() {
+            document.getElementById("score-count").innerText = score;
+            document.getElementById("coin-count").innerText = coins;
+        }
+
+        // Shop Functions
+        function buyUpgrade(item) {
+            if (item === 'double' && coins >= 50 && !upgrades.doubleCoins) {
+                coins -= 50;
+                upgrades.doubleCoins = true;
+                document.getElementById("btn-double").innerText = "ACTIVATED";
+                document.getElementById("btn-double").disabled = true;
+            } 
+            else if (item === 'shield' && coins >= 30) {
+                coins -= 30;
+                upgrades.shieldCount++;
+                document.getElementById("shield-stock").innerText = upgrades.shieldCount;
+            } 
+            else if (item === 'ghost' && coins >= 150 && !upgrades.ghostMode) {
+                coins -= 150;
+                upgrades.ghostMode = true;
+                document.getElementById("btn-ghost").innerText = "ACTIVATED";
+                document.getElementById("btn-ghost").disabled = true;
+                canvas.style.borderColor = "#ff0055"; // Visual tell that phase is active
+            } 
+            else if (item === 'rainbow' && coins >= 100 && !upgrades.rainbowSkin) {
+                coins -= 100;
+                upgrades.rainbowSkin = true;
+                document.getElementById("btn-rainbow").innerText = "ACTIVATED";
+                document.getElementById("btn-rainbow").disabled = true;
+            }
+            updateUI();
+        }
+    </script>
+</body>
+</html>
